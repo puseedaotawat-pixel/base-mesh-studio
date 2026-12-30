@@ -65,7 +65,8 @@ def main():
                    "--add-data", f"{HERE / 'styles'};styles", "--add-data", f"{HERE / 'points.json'};.",
                    "--add-data", f"{HERE / 'cage.json'};.", "--add-data", f"{HERE / 'cage_woman.txt'};.",
                    "--add-data", f"{work / 'samples'};samples"]
-        for part, place in (("mesh_*.json", "."), ("ready/*.json", "ready")):   # finished bodies, hair and clothes, if there are any
+        for part, place in (("mesh_*.json", "."), ("ready/*.json", "ready"),    # finished bodies, hair and clothes, if there are any
+                            ("LICENSE", "licenses"), ("licenses/*", "licenses")):
             if any(HERE.glob(part)):
                 command += ["--add-data", f"{HERE / part};{place}"]
         for step in STEPS:

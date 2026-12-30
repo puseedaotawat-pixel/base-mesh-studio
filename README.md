@@ -6,7 +6,15 @@ goes in, and a base mesh with its own face, hair and clothes comes out.
 It runs on your own computer. No AI model, no internet connection and no Blender are needed: every step is plain
 Python and numpy, in the scripts of this folder.
 
-## Start
+## Download for Windows
+
+Get the `.zip` from [Releases](https://github.com/puseedaotawat-pixel/base-mesh-studio/releases), unpack the whole
+folder and open `BaseMeshStudio.exe`. No Python is needed. Characters are kept in `BaseMeshStudio Data` beside it.
+
+The program is not signed, so Windows may warn about an unknown publisher the first time. The SHA-256 of the `.zip` is
+on its release page, to check that the file is the one that was published there.
+
+## Start from the source code
 
 Needs Python (tested with 3.14, on Windows 11).
 
@@ -67,7 +75,8 @@ python build_studio.py
 ```
 
 makes `dist/BaseMeshStudio/BaseMeshStudio.exe`, which needs no Python. If you hand it to others, the GPL asks you to
-give them the matching source code too, and PySide6 has terms of its own (below).
+give them the matching source code too, and what is packed with it has licences of its own: they are in `licenses/`,
+which is packed too. Bring the versions in `licenses/THIRD_PARTY.txt` up to date.
 
 ## Licence
 
@@ -84,5 +93,7 @@ The licence is about the program. The characters you make with it are yours, as 
 Other people's work used here:
 
 - [three.js](https://threejs.org) in `studio/vendor/`: MIT, see `studio/vendor/three-LICENSE.txt`.
-- [PySide6 (Qt for Python)](https://doc.qt.io/qtforpython-6/), installed separately: LGPL-3.0 (some parts GPL).
+- [PySide6 (Qt for Python)](https://doc.qt.io/qtforpython-6/), installed separately: LGPL-3.0 (some parts GPL-3.0).
 - [NumPy](https://numpy.org), installed separately: BSD-3-Clause.
+
+What the packed program holds, with links to the source code of Qt: [licenses/THIRD_PARTY.txt](licenses/THIRD_PARTY.txt).

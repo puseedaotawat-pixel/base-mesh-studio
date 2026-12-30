@@ -1,0 +1,38 @@
+BASE MESH STUDIO: LICENCES OF THE PACKED PROGRAM
+
+Base Mesh Studio
+  Copyright (C) 2026 Akira. GNU General Public License, version 3 (LICENSE). No warranty.
+  Source code: https://github.com/puseedaotawat-pixel/base-mesh-studio
+  The source of a release is the tag with its number, for example v1.0.0.
+
+The packed program also holds these works of others, unchanged. Each keeps its own licence.
+
+Qt 6.11.1 and PySide6 / Shiboken6 6.11.1 (Qt for Python)
+  Copyright (C) The Qt Company Ltd. and other contributors.
+  Used under the GNU Lesser General Public License, version 3 (LGPL-3.0.txt, which builds on the text in LICENSE).
+  Parts that Qt offers only under the GNU General Public License are used under its version 3 (LICENSE).
+  Source code:
+    https://download.qt.io/official_releases/qt/6.11/6.11.1/single/
+    https://download.qt.io/official_releases/QtForPython/pyside6/PySide6-6.11.1-src/
+  They are separate .dll and .pyd files in _internal/PySide6 and _internal/shiboken6. You may replace them with
+  versions of your own that have the same interface. You can also pack the whole program again: see "Pack it as a
+  program" in the README of the source code.
+  Qt holds works of others, among them Chromium (Qt WebEngine) and Mesa (opengl32sw.dll):
+    https://doc.qt.io/qt-6/licenses-used-in-qt.html
+    https://doc.qt.io/qt-6/qtwebengine-licensing.html
+
+Python 3.14.3, with OpenSSL, libffi, bzip2 and others
+  Copyright (C) Python Software Foundation. PYTHON-LICENSE.txt holds its licence and those of what comes with it.
+
+NumPy 2.4.6, with OpenBLAS and others
+  Copyright (C) NumPy Developers. BSD-3-Clause and others, in _internal/numpy-2.4.6.dist-info/licenses.
+
+three.js
+  Copyright (C) three.js authors. MIT (three-LICENSE.txt).
+
+PyInstaller 6.21.0 (the starter in BaseMeshStudio.exe)
+  Copyright (C) PyInstaller Development Team. GPL-2.0-or-later, with an exception that allows programs packed with it
+  to be passed on under any licence: https://pyinstaller.org/en/stable/license.html
+
+Microsoft Visual C++ runtime (VCRUNTIME140, MSVCP140, ucrtbase, api-ms-win-*)
+  Copyright (C) Microsoft Corporation. Passed on as the redistributable files of Visual Studio.
