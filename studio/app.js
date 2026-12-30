@@ -62,7 +62,7 @@ async function reload() {
   info = await api('studio');
   if (current) current = info.characters.find((c) => c.id === current.id) ?? null;
   const list = $('style'), kept = list.value;         // the point editor may have saved a new one
-  list.replaceChildren(new Option('Auto', 'auto'), ...Object.entries(info.styles).map(([k, s]) => new Option(s.title, k)));
+  list.replaceChildren(new Option('Auto', 'auto'), ...Object.entries(info.styles).map(([k, s]) => new Option(s.bodied ? s.title : `${s.title} · หัวโล้นเท่านั้น`, k)));
   list.value = kept in info.styles ? kept : 'auto';
 }
 
@@ -271,6 +271,21 @@ function nearestStyle(facts) {
   return Object.keys(info.styles).filter((k) => info.styles[k].build !== 'facet' && info.styles[k].auto !== false).sort((a, b) => Math.abs(share(info.styles[a].views.front.measure) - share(facts)) - Math.abs(share(info.styles[b].views.front.measure) - share(facts)))[0];
 }
 
+/** Whether the top of the head has another colour than the face: hair or a hat. The outline does not tell where
+ *  the head is under it, so no points can be placed by it. */
+function capped(img, { crown, neck, sole, zero, box: [x0, , x1] }) {
+  if (neck - crown < 0.08 * (sole - crown)) return true;           // that is no neck
+  const high = neck - crown, wide = Math.max(4, Math.min(0.3 * high, 0.2 * (x1 - x0)));
+  const c = Object.assign(document.createElement('canvas'), { width: img.naturalWidth, height: img.naturalHeight }), g = c.getContext('2d');
+  g.drawImage(img, 0, 0);
+  const colour = (from, to) => {
+    const d = g.getImageData(zero - wide / 2, crown + from * high, wide, Math.max(1, (to - from) * high)).data;
+    return [0, 1, 2].map((i) => d.filter((_, k) => k % 4 === i).sort()[d.length >> 3]);
+  };
+  const face = colour(0.6, 0.85);
+  return [[0.05, 0.12], [0.12, 0.2], [0.2, 0.3]].some((q) => Math.hypot(...colour(...q).map((v, i) => v - face[i])) > 54);
+}
+
 /** Style, views and points of a figure from its outline: bare, or as good as. `where`: the views' columns, if known. */
 function outlined(front, side, where) {
   const shapes = measure({ front: front.img, side: side.img }, where);
@@ -302,9 +317,11 @@ async function create() {
   try { found = outlined(front, side); } catch (e) { why = e; }
   const seen = await readDressed($('style').value, front.blob, split && side.blob);
   if (seen.points) found = seen;
+  else if (seen.bodiless) throw new Error(seen.unread);
   else {
     // The program tells the views apart by what they show, the outline alone by their width
     if (seen.views) try { found = outlined(front, side, seen.views); } catch (e) { why ??= e; }
+    if (seen.unread && found && capped(front.img, found.views.front.measure)) throw new Error(`${seen.unread} · รูปมีผมหรือหมวก จึงวางจุดจากเส้นขอบแทนไม่ได้`);
     if (seen.unread && found) found.unread = seen.unread;       // told in the report
     else if (seen.unread) why = new Error(seen.unread);
   }

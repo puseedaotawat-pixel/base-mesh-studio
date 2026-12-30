@@ -140,7 +140,7 @@ def read(pictures, style):
             return found
         bad = [q for q in character.check({"height": 1.6, **found}) if q["level"] in ("missing", "error")]
     except sheet.Unread as why:
-        return {"unread": str(why)}
+        return {"unread": str(why), "bodiless": isinstance(why, sheet.Bodiless)}
     except Exception:           # a kind of picture nobody thought of: its outline can still be used
         traceback.print_exc()
         return {"unread": "รูปแบบนี้โปรแกรมยังอ่านไม่ออก: ใช้รูปตัวละครเต็มตัว ด้านหน้าและด้านข้าง บนพื้นสีเรียบ"}
@@ -342,7 +342,7 @@ def about(folder):
 def named(file):
     """A style of the user's folder; one that came with the program goes by the name it has there now."""
     style, own = read_json(file), HERE / "styles" / file.name
-    return {**style, "title": read_json(own)["title"]} if own.exists() else style
+    return {**style, **({"title": read_json(own)["title"]} if own.exists() else {}), "bodied": bool(character.base(file.stem, style))}
 
 
 class Handler(mark.Handler):
@@ -399,6 +399,9 @@ class Handler(mark.Handler):
             bad = [q for q in character.check(character.load(name)) if q["level"] in ("missing", "error")]
             if bad:
                 raise Refused(f"จุดยังไม่พร้อม {len(bad)} ข้อ: {bad[0]['text']}")
+            data, style = character.load(name), character.STYLES / f"{character.load(name).get('style')}.json"
+            if data.get("dressed") and not (style.exists() and character.base(style.stem, read_json(style))):
+                raise Refused("สไตล์ของตัวละครนี้ยังไม่มี Base Mesh ในโปรแกรมนี้: เลือก Style แบบ Low-poly แล้วกด Generate Again")
             with LOCK:
                 if JOB and JOB.state == "running":
                     raise Refused("กำลังสร้างตัวอื่นอยู่")

@@ -47,6 +47,9 @@ This repository holds code only: no sample pictures, no characters and no finish
 | Low-poly (man, woman) | works at once | works at once |
 | Anime, Chibi | needs a base body that you make first | works at once |
 
+Leave Style at Auto if you are not sure: a picture with hair and clothes is then made on a low-poly body, also one that
+is drawn in another style.
+
 The two low-poly bodies are part of the code (`cage.py`, `cage_woman.txt`). To make a base body for another style:
 
 1. Generate a character of that style from a picture of a bald figure in tight clothes with level arms.

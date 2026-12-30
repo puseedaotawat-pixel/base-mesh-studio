@@ -20,7 +20,7 @@ from subject import FLOOR, NAME, OUT, SCALE as S, SIDE_Z, picture
 from refine import refine
 from template import (NECK_RING, NX, NY, NZ, assess, build_half, load_head, mirror, show, wrap)
 
-SOURCE = Path(__file__).parents[2] / "models_src" / "chibi_girl.lowpoly.json"
+SOURCE = Path(__file__).parent / "../../models_src/chibi_girl.lowpoly.json"
 NECK_ROW = 304        # the body's top ring of 20 points, just under the old head
 
 

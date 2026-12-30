@@ -76,6 +76,10 @@ class Unread(Exception):
     """The picture does not show what is needed; the text is for the user."""
 
 
+class Bodiless(Unread):
+    """The wanted style has no body to put under hair and clothes."""
+
+
 # ------------------------------------------------------------------ the figures
 
 @lru_cache(32)
@@ -1166,12 +1170,13 @@ def read(front, side, styles, wanted=None):
     if colourless(front):
         raise Unread(GREY)
     # A man's body and a woman's look alike under clothes: of two in one style only one is ever guessed
-    key = min((k for k in styles if styles[k].get("auto", True)), key=lambda k: see.likeness(styles[k]))
-    if not see.covered(styles[key]):
+    likeliest = lambda styles: min((k for k in styles if styles[k].get("auto", True)), key=lambda k: see.likeness(styles[k]))
+    key, every = likeliest(styles), {**styles_of_the_program(), **styles}
+    if not see.covered(every[likeliest(every)]):
         return {"views": {v: {"zero": (g.x0 + g.x1) / 2} for v, g in (("front", see.f), ("side", see.s))}}
     key = wanted or key
     if key not in styles:
-        raise Unread("สไตล์นี้ไม่มีตัวต้นแบบ จึงคำนวณตัวใต้ผมและชุดไม่ได้: เลือก Auto หรือสไตล์ที่มากับโปรแกรม")
+        raise Bodiless("รูปนี้มีผมหรือชุด แต่สไตล์ที่เลือกยังไม่มี Base Mesh ในโปรแกรมนี้ ใช้ได้เฉพาะรูปหัวโล้น ชุดรัดรูป: เลือก Style เป็น Auto แล้วสร้างใหม่")
     views, points = see.points(styles[key])
     found = {"style": key, "dressed": True, "views": views, "points": points}
     # As they were placed before the trunk under level arms was measured, and before an open mouth was seen
@@ -1180,6 +1185,11 @@ def read(front, side, styles, wanted=None):
     if old:
         found["was"] = [Sheet(front, side, gapes=g).points(styles[key], by_trunk=t)[1] for g, t in old]
     return found
+
+
+def styles_of_the_program():
+    """All of them, also those without a body of their own here: a bald figure needs none."""
+    return {f.stem: json.loads(f.read_text("utf8")) for f in sorted((character.HERE / "styles").glob("*.json"))}
 
 
 def based():
