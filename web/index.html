@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="th">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>มาร์กจุดตัวละคร</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<header>
+  <label>ตัวละคร <select id="character"></select></label>
+  <button id="new">+ ตัวละครใหม่</button>
+  <span class="gap"></span>
+  <label>สไตล์ <select id="style"></select></label>
+  <button id="apply">วางจุดตามสไตล์</button>
+  <button id="clear">มาร์กเองใหม่หมด</button>
+  <span class="gap"></span>
+  <button id="undo" title="Ctrl+Z">ย้อนกลับ</button>
+  <button id="saveStyle">เก็บเป็นสไตล์…</button>
+  <button id="save" class="main" title="Ctrl+S">บันทึก</button>
+</header>
+<main>
+  <aside>
+    <div id="guide"></div>
+    <div id="points"></div>
+  </aside>
+  <section id="views">
+    <div class="bar">
+      <button data-zoom="body">ทั้งตัว</button><button data-zoom="face">ใบหน้า</button>
+      <button data-zoom="torso">ลำตัว</button><button data-zoom="legs">ขา</button>
+      <label><input type="checkbox" id="mirror" checked> สะท้อนซ้าย–ขวา</label>
+      <label><input type="checkbox" id="labels" checked> เลขจุด</label>
+      <label>ความสูงจริง <input id="height" type="number" min="0.1" max="10" step="0.01"> ม.</label>
+      <label>เส้นกลางหน้า <input id="zero" type="number" step="0.5"> px</label>
+      <button id="facing"></button>
+    </div>
+    <div class="pair">
+      <figure><figcaption>ด้านหน้า</figcaption><canvas data-view="front"></canvas></figure>
+      <figure><figcaption>ด้านข้าง</figcaption><canvas data-view="side"></canvas></figure>
+    </div>
+  </section>
+  <aside>
+    <h2>ผลตรวจ</h2><div id="check"></div>
+    <h2>สัดส่วน</h2><table id="proportions"></table>
+  </aside>
+</main>
+<div id="toast" role="status"></div>
+<dialog id="newDialog"><form method="dialog">
+  <h2>ตัวละครใหม่</h2>
+  <label>ชื่อไฟล์ (a-z 0-9 _ -) <input id="newId" required pattern="[a-z0-9][a-z0-9_\-]{0,40}" autocomplete="off"></label>
+  <label>ชื่อที่แสดง <input id="newTitle" required autocomplete="off"></label>
+  <label>ความสูงจริง (เมตร) <input id="newHeight" type="number" min="0.1" max="10" step="0.01" value="1.60" required></label>
+  <label>ภาพด้านหน้า (หรือภาพเดียวที่มีทั้งหน้าและข้าง) <input id="newFront" type="file" accept="image/png,image/jpeg,image/webp" required></label>
+  <label>ภาพด้านข้าง (ถ้าแยกไฟล์) <input id="newSide" type="file" accept="image/png,image/jpeg,image/webp"></label>
+  <label>เริ่มจาก <select id="newStyle"></select></label>
+  <p id="newError" class="error"></p>
+  <div class="row"><button type="button" id="newCancel">ยกเลิก</button><button type="submit" class="main">สร้าง</button></div>
+</form></dialog>
+<dialog id="styleDialog"><form method="dialog">
+  <h2>เก็บจุดชุดนี้เป็นสไตล์</h2>
+  <label>ชื่อไฟล์ (a-z 0-9 _ -) <input id="styleId" required pattern="[a-z0-9][a-z0-9_\-]{0,40}" autocomplete="off"></label>
+  <label>ชื่อที่แสดง <input id="styleTitle" required autocomplete="off"></label>
+  <p id="styleError" class="error"></p>
+  <div class="row"><button type="button" id="styleCancel">ยกเลิก</button><button type="submit" class="main">เก็บ</button></div>
+</form></dialog>
+<script type="module" src="app.js"></script>
+</html>

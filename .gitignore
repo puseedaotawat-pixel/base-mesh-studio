@@ -1,0 +1,17 @@
+# Your pictures and characters, and what the program makes from them
+characters/
+out/
+exports/
+trash/
+bodies/
+ready/
+mesh_*.json
+samples.json
+*.lowpoly.json
+
+# Packed program (attach it to a release instead)
+dist/
+build/
+*.spec
+
+__pycache__/

@@ -1,0 +1,106 @@
+# The elf's bare body: x from the middle (329), row, column of the side view (facing right).
+# Seen in the picture: face, ears, neck, shoulders, upper arms, fingers, thighs, knees.
+# Worked out from the clothes less their thickness: chest, waist, hips, forearms, shins, feet; skull from the hair.
+[paint]
+skin #f1cdb6
+suit #8f8a82 266 300
+bare a0 a7
+smooth 19
+face FC2 FC3 F12 F13 F22 F23 F24 BR0 NW NB0 CI K1 K2 CH C1 J2
+keep FC3 BR0 CH
+region skin_shade Skin.Shade #e6a48c HQ
+
+# The face is one gentle shell: few facets, small angles between them (see SCULPTING.md, "แสงบนใบหน้า").
+# K1 and K2 carry it out to the outline of cheek and jaw; what turns away begins behind them.
+[head]
+CR 0 62 852
+FC1 0 68 888        F11 24 71 884       S1 31 69 852        B11 24 72 823       BC1 0 68 818
+FC2 0 86 912.5      F12 24 88 906.6       F22 43.5 95 891.5     S2 49 86 852        B22 45 98 812       B12 27 90 799       BC2 0 89 794
+FC3 0 109 912.2     F13 23 110 910.1    F23 43.5 113 895.6    S3 54 110 852
+F24 44.5 132 894.2    B24 44.5 126 808    B14 27 125 792.5    BC4 0 125 787.5
+BR0 0 152 910.5     NT0 0 171.5 919     NW 5 174.6 909.9    NB0 0 177.5 911.6
+CI 21 170 904     K1 39.5 163 894.4     K2 36.8 178.5 892.9
+CH 0 203.8 902      C1 9 201.2 901.9    J2 22.8 192.6 898.2  J1 27 188 864
+At 51.5 136 858     Af 48 153 862       Ab 45.5 170 859     Bt 50 139 845       Bb 41 167 843
+R1 66 134.5 838     R2 96.5 126 804.3   R3 71 152.5 826     R4 58.5 167.5 846
+H1 62 139.8 845     H2 87 131.2 813     H3 61 160 846       HF 52 151 859       HQ 55 149 850
+B25 39 163 822      B15 23 166 804      BC5 0 168 801
+[head_faces]
+CR FC1 F11 S1 / CR S1 B11 BC1
+FC1 FC2 F12 F11 / F11 F12 F22 / F11 F22 S2 S1 / S1 S2 B22 B11 / B11 B22 B12 / B11 B12 BC2 BC1
+FC2 FC3 F13 F12 / F12 F13 F23 F22 / F22 F23 S3 S2 / S2 S3 B22 / B22 B24 B14 B12 / B12 B14 BC4 BC2
+FC3 BR0 F13 / F13 BR0 CI / BR0 NW CI / F13 CI K1 / F13 K1 F24 F23
+NW NB0 CI / NB0 J2 CI / NB0 CH C1 / NB0 C1 J2 / CI J2 K2 / CI K2 K1
+BR0 NT0 NW / NT0 NB0 NW
+F23 F24 At S3 / S3 At Bt / S3 Bt B24 B22
+F24 K1 Af At / K1 Ab Af / K1 K2 J1 Ab / K2 J2 J1
+At H1 R1 / R1 H1 H2 R2 / R2 H2 H3 R3 / R3 H3 R4 / R4 H3 Ab / At Af HF H1 / Af Ab H3 HF / H1 HQ H2 / H2 HQ H3 / H3 HQ HF / HF HQ H1
+At R1 Bt / R1 R2 Bb Bt / R2 R3 Bb / R3 R4 Ab Bb
+B24 Bt Bb B25 / B24 B25 B15 B14 / B14 B15 BC5 BC4
+J2 C1 J1 / C1 N1t J1 / C1 CH N1t / CH N0t N1t / J1 N1t N2t / Ab J1 N2t Bb / Bb N2t N3t B25 / B25 N3t B15 / B15 N3t N4t BC5
+
+[torso]
+N0t 0 201.5 869     N1t 14 199 864      N2t 17.3 194 848    N3t 11 188 832      N4t 0 190 828.5
+N0 0 229 863        N1 14 225 861       N2 21 218 845       N3 14 215 829       N4 0 217 825.5
+F0c 0 240 868       F1c 12 234 867      K 49 228.8 860      TB 48 227 826
+U0 0 236 817        V1 18 250 812       V2 51 261 809       Z1 33 292 810       Z0 0 286 814
+y0 0 283 893        y1 23 270 898       y3 49.5 276 890
+F0p 0 294 902       F1p 24 294 917      F3p 52 290 900
+F1u 25 318 910      F3u 50 315 892
+F0r 0 330 901       F2r 30 332 903      F3r 45 330 890      Sr 52 328 853       B3r 42 330 822      B1r 17 330 815      B0r 0 330 818
+F0w 0 360 899.5     F2w 24 360 897      F3w 37 360 884      Sw 43 360 857       B3w 34 360 833      B1w 14 360 826      B0w 0 360 828
+F0n 0 386 899       F2n 27 386 896.5    F3n 41 386 884      Sn 49 386 855       B3n 38 386 824      B1n 16 386 816      B0n 0 386 819
+F0s 0 418 901       F2s 32 419 897.5    F3s 52 419 883      Ss 63 416 852       B3s 47 414 815      B1s 21 414 805      B0s 0 414 808
+[torso_faces]
+N0t N0 N1 N1t / N1t N1 N2 N2t / N2t N2 N3 N3t / N3t N3 N4 N4t
+N0 F0c F1c N1 / N1 F1c K / N1 K N2 / N2 K a2 a3 / N2 a3 a4 TB / N2 TB N3
+F0c y0 y1 F1c / F1c y1 y3 K / K y3 a0 a1 / K a1 a2
+y0 F0p F1p y1 / y1 F1p F3p y3 / y3 F3p a0
+F0p F0r F2r F1u / F0p F1u F1p / F1p F1u F3u F3p / F3p F3u a7 a0 / F1u F2r F3u / F3u F2r F3r / F3u F3r Sr a7
+N3 V1 U0 N4 / N3 TB V2 V1 / TB a4 a5 V2 / V2 a5 a6 / V2 a6 Z1 / V1 V2 Z1 / U0 V1 Z0 / V1 Z1 Z0
+Z0 Z1 B1r B0r / Z1 B3r B1r / Z1 a6 B3r / a6 a7 Sr B3r
+F0r F0w F2w F2r / F2r F2w F3w F3r / F3r F3w Sw Sr / Sr Sw B3w B3r / B3r B3w B1w B1r / B1r B1w B0w B0r
+F0w F0n F2n F2w / F2w F2n F3n F3w / F3w F3n Sn Sw / Sw Sn B3n B3w / B3w B3n B1n B1w / B1w B1n B0n B0w
+F0n F0s F2s F2n / F2n F2s F3s F3n / F3n F3s Ss Sn / Sn Ss B3s B3n / B3n B3s B1s B1n / B1n B1s B0s B0n
+[armhole]
+a0 60 274 863       a1 62 258 865       a2 64 239 857       a3 62 230.5 838
+a4 64 239 817       a5 63 257 809       a6 62 274 815       a7 59 285 839
+
+[hips]
+F0h 0 452 901       F2h 32 457 898      F3h 60 461 881      Sh 74 461 846       B3h 56 459 807      B1h 28 457 797      B0h 0 455 801
+Cf 0 484 889        Gf 31 476 896       C0 0 495 848        P 9 494 848         Cb 0 484 813
+Gb 32 485 798       G0 0 480 805        Go 61 487 806       Gc 36 499 810
+
+# eight corners: front inner, front, front outer, outer, back outer, back, back inner, inner
+[leg]
+t  19 517 881    43 512 888.5    66 511 879.5    77.5 510 846    65 511 812      43 512 803.5    20 517 810      9.5 518 846
+u  26.1 578 871.5  46.3 578 878    66.4 577 870    74 577 844       65 577 816      45.6 578 808.5  26.5 578 816    17.5 578 844
+k  27.4 590 868.5  46.6 590 875    65.8 590 867    73.2 590 843     65 590 818      46.2 590 811    28 590 818      19 590 843
+m  31.5 630 862  46.5 629 868    62 629 861.5    67.5 628 842    61 629 823      46.5 630 817    32 631 823      24.7 631 842
+n  34 652 851.5  48 653 857.5    64 652 851      70 651 833      63 650 814      48 650 808.5    34 652 814      26.5 652 833
+c  35 706 850    52 706 855.5    70 705 849      77.5 704 828    70 703 805      52 703 798.5    35 705 805      28 706 828
+s  43 780 841    54.5 780 846.5  66 780 841      71.5 780 826    66 780 811      54.5 780 805    43 780 811      38 780 826
+j  46 846 839    55.5 847 843    64.5 846 839    68.5 835 826    64.5 835 813    55.5 835 809    46 835 813      42 836 826
+f  47.5 869 854  60 869 858      68.5 870 852    73 868 830      66 878 810      57 880 807      48 878 810     43 868 830
+g  50 895 902    66 894 906      81 897 898      75.5 893 848      67 893 807      57 893 804      47.5 893 807    44.5 893 848
+h  50 912 908    66 912 912      84 912 903      75 912 848      67 912 807      57 912 804.5    47.5 912 807    45.5 912 848
+
+# distance along the arm from the shoulder's joint, above and below its axis, back and front column (, distance at the bottom)
+[arm]
+x0  2    26.5  25.5  808.5  864    8
+x1  12   22.5  23    807    863    15
+x2  26   19.5  20    806.5  861
+x3  46   17.3  17.8  807.5   857
+x4  80   15.5  16    812    854
+x5  117  13.8  14.5  817    851
+x7  150  13.5  14.2  817.5  850.5
+x8  198  12    12.7  819    849.5
+x9  236  9     10.5  821.5  847.5
+[palm]
+x10 257  8     10.5  820    852
+[hand]
+knuckles 280 8 5
+webs 851 842.5 834.3 826 818
+fingers 34 38 35 28
+curl 5 15
+thumb  256 -8 858.5 4.4   267 -11.5 863 4.2   281 -14 865.5 3.7

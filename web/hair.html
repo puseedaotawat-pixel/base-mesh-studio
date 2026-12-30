@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="th">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>มาร์กเส้นผม</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<body class="hair">
+<header>
+  <label id="pick">ทรงผม <select id="style"></select></label>
+  <label>เพิ่ม <select id="newKind"></select></label>
+  <button id="add">+ วาดเส้นใหม่</button>
+  <span class="gap"></span>
+  <button data-zoom="all">ทั้งหมด</button><button data-zoom="top">หัว</button><button data-zoom="tail">ครึ่งล่าง</button>
+  <span class="gap"></span>
+  <button id="undo" title="Ctrl+Z">ย้อนกลับ</button>
+  <button id="save" class="main" title="Ctrl+S">บันทึก</button>
+</header>
+<main>
+  <aside>
+    <div id="guide"></div>
+    <div id="lines"></div>
+  </aside>
+  <section id="views">
+    <div class="bar">
+      <label><input type="checkbox" id="fills" checked> ระบายปอย</label>
+      <label><input type="checkbox" id="outline" checked> <i class="key" style="background:#00e5ff"></i>ขอบผมในรูป</label>
+      <label><input type="checkbox" id="head" checked> <i class="key" style="background:#fff"></i>หัวเปล่า</label>
+      <label><input type="checkbox" id="bare"> <i class="key" style="background:#ff2bd6"></i>ผมที่ยังไม่มีเส้น</label>
+      <label><input type="checkbox" id="anchors"> <i class="key" style="background:#ff3b5c"></i>จุดเทียบหัว</label>
+    </div>
+    <div class="trio">
+      <figure><figcaption>ด้านหน้า</figcaption><canvas data-view="front"></canvas></figure>
+      <figure><figcaption>ด้านข้าง</figcaption><canvas data-view="side"></canvas></figure>
+      <figure><figcaption>ด้านหลัง</figcaption><canvas data-view="back"></canvas></figure>
+    </div>
+  </section>
+  <aside>
+    <h2>เส้นที่เลือก</h2><div id="chosen"></div>
+    <h2>ตรงกับรูปแค่ไหน</h2><table id="cover"></table>
+    <h2>วิธีแก้</h2>
+    <ul class="help">
+      <li>ลาก<b>จุดกลม</b> = ย้ายเส้น</li><li>ลาก<b>สี่เหลี่ยมเล็ก</b> = ปรับความกว้าง</li>
+      <li>ดับเบิลคลิกบนเส้น = เพิ่มจุด</li><li>ปุ่ม Delete = ลบจุดที่เลือก</li>
+      <li>Shift + ลาก = ย้ายทั้งเส้น</li><li>ลากที่ว่าง = เลื่อนรูป, ล้อเมาส์ = ซูม</li>
+    </ul>
+  </aside>
+</main>
+<div id="toast" role="status"></div>
+<script type="module" src="hair.js"></script>
+</body>
+</html>
