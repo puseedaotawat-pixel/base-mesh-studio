@@ -40,17 +40,20 @@ Use only pictures that you have the right to use.
 
 ## Base bodies
 
-This repository holds code only: no sample pictures, no characters and no finished models.
+A character starts as the bare base body of its style. Six are included, and no sample pictures, characters or other models.
 
 | Style | With hair and clothes on | Bald, in tight clothes, arms level |
 |---|---|---|
 | Low-poly (man, woman) | works at once | works at once |
-| Anime, Chibi | needs a base body that you make first | works at once |
+| Anime (man, woman) | works at once | works at once |
+| Chibi (boy, girl) | works at once | works at once |
+| A style of your own | needs a base body that you make first | works at once |
 
-Leave Style at Auto if you are not sure: a picture with hair and clothes is then made on a low-poly body, also one that
-is drawn in another style.
+Leave Style at Auto if you are not sure. Clothes do not tell a man's body from a woman's, so Auto takes the woman or the
+girl for Anime and Chibi: choose the style yourself for a man or a boy.
 
-The two low-poly bodies are part of the code (`cage.py`, `cage_woman.txt`). To make a base body for another style:
+The low-poly bodies are part of the code (`cage.py`, `cage_woman.txt`), the others are `mesh_<style>.json`. To make a
+base body for another style:
 
 1. Generate a character of that style from a picture of a bald figure in tight clothes with level arms.
 2. Run `python mesh_base.py --character <id>`. It writes `mesh_<style>.json`.

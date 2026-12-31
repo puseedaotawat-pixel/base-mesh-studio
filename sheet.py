@@ -41,6 +41,7 @@ JAW = np.arange(0.45, 0.76, 0.05)       # shares of the way from the eyes to the
 SKIRT = 0.08        # legs that part so much lower than the style's, in shares of chin to soles, are hidden by clothes
 FLAT = 0.04         # a nose whose shade is weaker than this share of the skin's light has none
 HIGHEST = 1.2       # no eyes are nearer to the top of the head, in units
+SHORT = 8           # a chibi: from the chin to the soles it is less than this many units (others: 8.9 and more)
 LOW = 2.5           # below every chin there is a body of at least this many units
 NARROW = 0.8        # a side view is narrower than this share of the front view, whose arms are held away
 CRACK = 0.025       # half as wide, in units, are dark lines that the ground's colour leaves open in the hair
@@ -960,6 +961,15 @@ class Sheet:
                 + abs(np.mean([q["iris"] for q in e.eyes]) / e.unit - at("iris")[0] / unit) / .06
                 + abs(np.log((self.f.tall - e.chin) / e.unit * unit / (at("sole")[1] - at("chin")[1]))) / .35)
 
+    def as_tall(self, keys, styles):
+        """Those of the styles that are chibi, if the figure is, else the others: what makes a chibi is the
+        body, however large the eyes are. All of them, if there is none of its kind."""
+        def short(k):
+            at = lambda n: folded(styles[k], n)[1]
+            return at("sole") - at("chin") < SHORT * (at("chin") - at("iris"))
+        mine = self.f.tall - self.face.chin < SHORT * self.face.unit
+        return [k for k in keys if short(k) == mine] or keys
+
     def points(self, style, by_trunk=True):
         """All the points, in the picture, with the views they belong to: what the picture shows,
         and the rest as the style's body has it."""
@@ -1170,7 +1180,7 @@ def read(front, side, styles, wanted=None):
     if colourless(front):
         raise Unread(GREY)
     # A man's body and a woman's look alike under clothes: of two in one style only one is ever guessed
-    likeliest = lambda styles: min((k for k in styles if styles[k].get("auto", True)), key=lambda k: see.likeness(styles[k]))
+    likeliest = lambda styles: min(see.as_tall([k for k in styles if styles[k].get("auto", True)], styles), key=lambda k: see.likeness(styles[k]))
     key, every = likeliest(styles), {**styles_of_the_program(), **styles}
     if not see.covered(every[likeliest(every)]):
         return {"views": {v: {"zero": (g.x0 + g.x1) / 2} for v, g in (("front", see.f), ("side", see.s))}}

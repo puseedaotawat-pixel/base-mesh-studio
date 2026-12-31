@@ -6,6 +6,10 @@ trash/
 bodies/
 ready/
 mesh_*.json
+!mesh_anime_semi_realistic.json
+!mesh_anime_semi_realistic_man.json
+!mesh_chibi.json
+!mesh_chibi_boy.json
 samples.json
 *.lowpoly.json
 
