@@ -61,7 +61,16 @@ base body for another style:
 
 `life.py` and `realistic.py` do the same from two closed body meshes of your own, `bodies/life_man.glb` and
 `bodies/life_woman.glb`. `python ready.py --keep <id> <model>` keeps a finished hair or outfit, so that it is tried on
-later pictures.
+later pictures. No finished hair or outfit is included. With one that suits the picture the result is better than what
+the program makes from the picture alone, most of all for low-poly hair.
+
+## The sculpting guide
+
+[SCULPTING.md](SCULPTING.md) (in Thai) is the method itself: how a character is measured, sculpted by hand and compared
+with its picture. The pictures and models it speaks of are not included.
+
+`real.py` and the `real_*.py` files make smooth, scan-like characters from a photograph with three views. They are not part
+of the program: they need Blender, and a `characters/<id>/shape.py` with the measures of your character, written by hand.
 
 ## How it works
 
