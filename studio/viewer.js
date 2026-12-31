@@ -178,7 +178,28 @@ export class Viewer {
     this.floor.material.transparent = true; this.floor.material.opacity = 0.55;
     this.scene.add(this.hemi, this.key, this.key.target, ...this.dome.flatMap((l) => [l, l.target]), this.floor);
     this.look = 'color'; this.face = true; this.tall = 1.6; this.light(0); this.turn(20);
-    this.renderer.setAnimationLoop(() => this.frame());
+    // Drawn only when it would look different, and asleep between: the drawing takes the processor from the sculpting
+    this.drawn = this.camera.clone();                       // where the eye was then: it goes on a little when the mouse lets go
+    this.controls.addEventListener('change', () => this.wake());
+    canvas.addEventListener('webglcontextrestored', () => this.redraw());
+    new ResizeObserver(() => this.wake()).observe(canvas);
+    addEventListener('resize', () => this.wake());          // also onto a screen with other dots
+  }
+
+  /** Look again whether there is something to draw, with the screen's next picture. */
+  wake() {
+    this.asked ||= requestAnimationFrame(() => { this.asked = 0; this.frame(); });
+  }
+
+  redraw() {
+    this.stale = true;
+    this.wake();
+  }
+
+  /** Go round the character by itself, or stop. */
+  spin() {
+    this.wake();
+    return this.controls.autoRotate = !this.controls.autoRotate;
   }
 
   light(i = (this.lightAt + 1) % LIGHTS.length) {
@@ -188,6 +209,13 @@ export class Viewer {
     for (const d of this.dome) { d.visible = !!l.dome; d.intensity = (l.dome ?? 0) / this.dome.length; }
     this.paint();
     this.aim(this.camera);
+    this.redraw();
+  }
+
+  /** Show or hide the grid on the floor. */
+  grid() {
+    this.redraw();
+    return this.floor.visible = !this.floor.visible;
   }
 
   /** The lamp where the light has it: fixed, or before the eye of a camera. */
@@ -229,13 +257,14 @@ export class Viewer {
     this.controls.target.set(0, this.tall * 0.5, 0);
     this.camera.position.set(Math.sin(a) * far, this.tall * (flat ? 0.5 : 0.56), Math.cos(a) * far);
     this.controls.update();
+    this.redraw();
   }
 
   async show(project, report) {
     const next = project && await buildGroup(project);
     for (const o of [this.group, this.lines, this.cuts, this.marks]) dispose(o);
     this.group = this.lines = this.cuts = this.marks = null;
-    this.project = project;
+    this.project = project; this.redraw();
     if (!project) return;
     this.group = next; this.lines = edges(project); this.lines.visible = !!this.wire;
     const box = new THREE.Box3().setFromObject(next), sized = this.tall;
@@ -297,21 +326,26 @@ export class Viewer {
     if (this.cuts) this.cuts.visible = !!joints;
     if (this.marks) this.marks.visible = !!faults;
     this.paint();
+    this.redraw();
   }
 
   frame() {
-    const { clientWidth: w, clientHeight: h } = this.canvas;
+    const { clientWidth: w, clientHeight: h } = this.canvas, dots = Math.min(devicePixelRatio, 2);
     if (!w || !h) return;
-    if (this.w !== w || this.h !== h) {
-      this.w = w; this.h = h;
-      this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    if (this.w !== w || this.h !== h || this.dots !== dots) {
+      Object.assign(this, { w, h, dots, stale: true });
+      this.renderer.setPixelRatio(dots);
       this.renderer.setSize(w, h, false);
       this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     }
     this.controls.update();
+    const { position, quaternion } = this.camera;
+    if (!this.stale && position.distanceTo(this.drawn.position) + quaternion.angleTo(this.drawn.quaternion) < 1e-6) return;
+    this.stale = false; this.drawn.position.copy(position); this.drawn.quaternion.copy(quaternion);
     this.aim(this.camera);
     this.renderer.render(this.scene, this.camera);
     this.axes();
+    this.wake();                    // it may still be turning
   }
 
   axes() {
