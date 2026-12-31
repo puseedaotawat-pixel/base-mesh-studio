@@ -266,10 +266,12 @@ def facing(x, t):
     return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
 
 
-def lighter(x, t, kind, target, seen=None, much=3., hold=400.):
+def lighter(x, t, kind, target, seen=None, much=3., hold=400., own=None, line=1.):
     """The skin with few triangles, and the kind of each. seen: how much each triangle's place counts; much, hold: how
-    firmly the borders between the kinds and the pointed ends keep their place."""
-    p, f = reduce(x, t, target, np.ones(len(t)) if seen is None else seen, flip=.3, more=held(x, t, kind, much) + pinned(x, t, hold))
+    firmly the borders between the kinds and the pointed ends keep their place; own, line: the body each triangle comes
+    from, and how firmly the borders between bodies keep theirs."""
+    more = held(x, t, kind, much) + pinned(x, t, hold) + (0 if own is None else held(x, t, own, line))
+    p, f = reduce(x, t, target, np.ones(len(t)) if seen is None else seen, flip=.3, more=more)
     n, old, a = facing(p, f), facing(x, t), p[f]
     votes = np.stack([kind[nearest(a[:, 0] * i + a[:, 1] * j + a[:, 2] * k, n, x, t, old)]
                       for i, j, k in ((.34, .33, .33), (.6, .2, .2), (.2, .6, .2), (.2, .2, .6))], 1)
@@ -291,5 +293,5 @@ def whole(parts, body, tris, share=.7):
     keep = size > .1 * size.max()
     used, f = np.unique(t[keep], return_inverse=True)
     want = int(share * sum(len(q) for _, _, q, _ in parts))
-    x, t, dark = lighter(x[used], f.reshape(-1, 3), dark[keep], want, np.where(hid[keep], .02, 1.))
+    x, t, dark = lighter(x[used], f.reshape(-1, 3), dark[keep], want, np.where(hid[keep], .02, 1.), own=part[keep])
     return x * turn, t, dark.astype(bool)

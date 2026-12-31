@@ -8,19 +8,22 @@ import numpy as np
 
 import hair_lines
 from cage import orient
-from hair_pixels import away
+from hair_pixels import away, opened
 from hair_fit import drawn, seen as shown
 from hair_strands import SINK, Base, body, three, under
 from hair_views import ROUND
 from hair_weld import tangled, whole
 
 # The base, as a share of the shell, by how far below the top of the hair: far inside where the locks lie thick on it
-BASE = np.array([(.5, .3), (.67, .6), (.85, .77), (1.1, .84), (1.4, .9), (1.7, .95)])
+BASE = np.array([(.5, .3), (.67, .55), (.85, .68), (1.1, .73), (1.4, .76), (1.7, .8)])
 # A lock along its way, from the crown (0) to its point (1): how wide it is, as a share of its greatest width, and how
 # far out its edges lie, as a share of the shell: the points lie on the roots of the locks which reach further
 ALONG = np.array([0, .15, .4, .6, .8, .92, 1])
 LEAF = np.array([.35, .55, 1, .97, .72, .4, 0])
 OUT = np.array([.4, .55, .8, .91, 1., 1.05, 1.1])
+WIDEST = .95            # a lock is no wider, in units
+DIM = .74, .86           # what is darker than this share of the middle light lies in the shade: anywhere, and below the eyes
+NEAR_BY = .06           # the base keeps so far aside from bare skin, in units
 KEEL = .4               # how far its inner side reaches towards the middle of the head, so that nothing is hollow below it
 STIFF = .1              # how much a lock would rather bend one way only
 THICK = .3              # how high the middle of a lock lies above its edges, as a share of its width
@@ -28,7 +31,9 @@ COVER = .05             # how far the base lies outside the bald head, in units;
 SIDES = 14              # corners of a ring of the base
 EDGE = .02              # how far the locks reach under each other, in units
 DRAWN = .025            # how clearly the pictures draw locks: the share that long ones are of the hair, times how dark their lines are
+MOST, SOFT = .7, .015   # where more than MOST of the hair is long locks, lines as weak as this will do: a picture in soft light
 SHADE = .52             # how light the darker colour is, as a share of the hair's own
+SAME = .12              # two locks at one place show the same when they lie so near to each other, in units
 SHOWN = .035            # a lock is worth building when the views show so much of it, in units squared
 NECK = .3               # so far behind the middle the back view tells of the locks in the shade
 ASTRAY = .5             # a lock is wrong when so much of what a view shows of it lies where the picture has bare skin
@@ -50,7 +55,19 @@ def clear(V, S):
         return None
     size, long, line = np.array(rows, float).T
     size /= size.sum()
-    return seen if (size * long).sum() * (size * line).sum() > DRAWN else None
+    much = (size * long).sum()
+    return seen if much * (size * line).sum() > (SOFT if much > MOST else DRAWN) else None
+
+
+class Made:
+    """A lock which no picture shows, as hair_lines.Strip gives those of the pictures: straight down from `start` to `tip`."""
+    view, up, mid, far = "back", False, 1., None
+
+    def __init__(self, start, tip, wide, dim, light):
+        self.tip, self.wide, self.dim, self.light, self.long = tip, wide, dim, light, float(np.linalg.norm(tip - start))
+        self.size, self.at = .6 * wide * self.long, (start + tip) / 2
+        self.rings = [(c - (half, 0), c + (half, 0)) for v in (.25, .5, .75)
+                      for c, half in [(start + (tip - start) * v, wide * np.interp(v, ALONG, LEAF) / 2)]]
 
 
 class Found:
@@ -62,12 +79,13 @@ class Found:
         self.H, self.V, self.S, self.u = H, H.V, H.S, H.V.u
         V, S, u = self.V, self.S, self.u
         self.seen, self.colour = seen, colour
-        light = [s.light for k in self.seen for s in self.seen[k]]
-        self.shade = .74 * np.median(light) if light else 0
+        light = np.median([s.light for k in self.seen for s in self.seen[k]] or [0])
+        for s in (s for k in self.seen for s in self.seen[k]):
+            s.dim = s.light < DIM[int(s.at[1] > V.iris)] * light
         for k, q in self.seen.items():      # behind the ears and in the neck the shade hides the points: they hang down
             m = V.mask[k]
             for s in q:
-                if s.light < self.shade and s.at[1] > V.iris + .2 * u:
+                if s.dim and s.at[1] > V.iris + .2 * u:
                     x, y = s.at[0] + .3 * (s.tip[0] - s.at[0]), s.at[1]
                     while y + 1 < V.R and m[int(y + 1), int(x + V.W)]:
                         y += 1
@@ -83,6 +101,9 @@ class Found:
         self.root = np.array([np.mean(side) if side else 0, np.mean([c[1] for c in self.crown.values()]),
                               self.crown["side"][0] if "side" in self.crown else np.interp(S.top + .4 * u, S.rows, S.zm)])
         self.used, self.locks = self.chosen(), []
+        if "back" not in V.mask:
+            self.crown["back"] = self.root[:2]
+            self.used += [(s, False) for s in self.behind()]
         base = self.round(.5)
         for s, mirror in self.used:
             self.add(s, mirror)
@@ -119,27 +140,28 @@ class Found:
     def prune(self, double=.7):
         """Leaves out the locks which show too little, and those in whose place other locks would show the same."""
         V, far, wrong = self.V, [], set()
-        for i, (_, p, t, *_) in enumerate(self.locks):
+        for i, (_, p, t, _, _, *made) in enumerate(self.locks):
             x = p[:, 0].mean() / self.u
             for k in V.mask:            # the side view stands for both sides of the head
                 d = drawn(V, [(p, np.array(t))], k)[1]
                 d = np.where(d > V.depth[k], d, -np.inf).ravel()[V.y.ravel() < V.chin + .3 * self.u]
                 skin = (np.isfinite(d) & (V.on[k] & ~V.mask[k] & ~V.worn[k]).ravel()[V.y.ravel() < V.chin + .3 * self.u]).sum()
-                if i > 1 and skin > max(ASTRAY * np.isfinite(d).sum(), .12 * self.u ** 2):
+                if i > 1 and made != [True] and skin > max(ASTRAY * np.isfinite(d).sum(), .12 * self.u ** 2):
                     wrong.add(i)        # it lies where the picture shows bare skin
                 far += [np.where(sx * x > -.3, d, -np.inf) for sx in ((1, -1) if k == "side" else (1,))]
         far = np.concatenate(far).reshape(len(self.locks), -1).astype(np.float32)
         far, left = far[:, np.isfinite(far).any(0)], [i for i in range(len(self.locks)) if i not in wrong]
         while True:
             now, worst = far[left], None
-            top, many = now.argmax(0), np.isfinite(now[1:]).sum(0) > 1
+            # Double is only what another lock shows as far out: a lock that lies below it is not the same
+            top, many = now.argmax(0), (now[1:] > now.max(0) - SAME * self.u).sum(0) > 1
             size = np.bincount(top, minlength=len(left)) / self.u ** 2
             rest = np.bincount(top, many, len(left)) / np.maximum(size * self.u ** 2, 1)
             bad = [(size[i], i) for i in range(1, len(left)) if size[i] < SHOWN or rest[i] > double and not self.locks[left[i]][4]]
             if not bad:
                 break
             left.pop(min(bad)[1])
-        self.locks = [self.locks[i] for i in left]
+        self.locks = [q for i, q in enumerate(self.locks) if i in left or q[5:] == (True,)]
 
     def widths(self, m):
         """How far a view shows hair to either side in every row (least, most)."""
@@ -162,15 +184,25 @@ class Found:
 
     # -------------------------------------------------- the base
 
+    def line(self):
+        """The row where the hair ends over the bare face, for every column of the front view: that of the nearest one
+        which shows it."""
+        V, u = self.V, self.u
+        if "front" not in V.mask:
+            return np.full(2 * V.W, float(V.iris))
+        bare = opened(V.on["front"] & ~V.mask["front"] & ~V.worn["front"] & (V.y > self.S.top + .3 * u) & (np.abs(V.x) < .7 * u), .03 * u)
+        at = np.nonzero(bare.any(0))[0]
+        if not len(at):
+            return np.full(2 * V.W, float(V.iris))
+        top = np.interp(np.arange(2 * V.W), at, np.minimum(bare[:, at].argmax(0), V.iris))
+        r = int(NEAR_BY * u)
+        return np.min([np.roll(top, d) for d in range(-r, r + 1)], 0).astype(float)
+
     def round(self, free):
         """The base: points and faces. free: how far it ends above the bare face, in units."""
         V, S, u, K = self.V, self.S, self.u, self.H.skull
-        front = V.mask["front"]
-        # The face is bare below the highest place where hair ends over it
-        face = V.on["front"] & ~front & ~V.worn["front"] & (V.y > S.top + .3 * u) & (np.abs(V.x) < .7 * u)
-        ends = np.nonzero(face.sum(1) > .06 * u)[0]
-        ends = ends if len(ends) else [V.iris]
-        edge = min(min(ends), V.iris) - free * u
+        line = self.line() - free * u       # from there on down it draws back into the head, in every column of the front view
+        edge = float(line.min())
         k = "back" if "back" in V.mask else "side"
         low = np.nonzero(V.mask[k].sum(1) > .5 * u)[0][-1] - .2 * u
         low = min(low, V.chin + .25 * u) if len(S.rows) else low
@@ -187,19 +219,19 @@ class Found:
                 w, b = min(max(w, bald[1] + .08 * u), hx), max(min(b, skull - bald[2] - .08 * u), zm - hb)
                 f = max(f, skull + bald[0] + .08 * u)
             ear = min(skull + .1 * u, f)
-            t = np.clip((r - edge) / (.12 * u) + 1, 0, 1)
-            if t > 0:
-                f = f * (1 - t) + min(f, skull + bald[0] - .15 * u) * t
-                t = np.clip((r - edge) / (.6 * u), 0, 1) ** 2
-                f = f * (1 - t) + ear * t
+            t = np.clip((r - edge) / (.6 * u), 0, 1) ** 2
+            back = min(f, skull + bald[0] - .15 * u) * (1 - t) + ear * t
             if r > V.iris + .5 * u:
-                b = min(b, f - .2 * u)
+                b = min(b, back - .2 * u)
             if r == rows[-1]:       # it closes below, under the points of the locks
                 w, b = .8 * w, b + .1 * u
-            out.append((r, w, max(f, b + .15 * u), b))
-        p, f = Base(out, SIDES).mesh()
+            out.append((r, w, max(f, b + .15 * u), b, max(back, b + .15 * u)))
+        p, f = Base([q[:4] for q in out], SIDES).mesh()
+        drawn = Base([(*q[:2], q[4], q[3]) for q in out], SIDES).mesh()[0]
+        t = np.clip((p[:, 1] - line[np.clip(p[:, 0] + V.W, 0, len(line) - 1).astype(int)]) / (.12 * u) + 1, 0, 1)
+        p += (drawn - p) * t[:, None]
         # Outside the bald head all round, but not over the bare face
-        low, behind = np.repeat([r > edge - .12 * u for r, *_ in out], SIDES), np.cos((np.arange(len(p)) % SIDES + .5) * 2 * np.pi / SIDES) < 0
+        low, behind = t > 0, np.cos((np.arange(len(p)) % SIDES + .5) * 2 * np.pi / SIDES) < 0
         move = (~low | behind) & (p[:, 1] < V.chin)
         t = np.array(three(p, f))
         t = t[move[t].all(1)]
@@ -254,8 +286,8 @@ class Found:
             for s in locks:
                 if np.linalg.norm(s.tip - self.crown[k]) < np.linalg.norm(s.at - self.crown[k]):
                     continue            # it points to the crown
-                if s.wide > 1.3 * s.long or s.light < self.shade and s.size < .1 * u * u:
-                    continue            # no lock, or a scrap in the shade
+                if s.wide > 1.3 * s.long or s.dim and s.size < .1 * u * u or self.alone(k, s):
+                    continue            # no lock, a scrap in the shade, or the hollow of an ear
                 at, tip = self.place(k, *s.at), self.place(k, *s.tip)
                 s.up = top(s)
                 if s.up:
@@ -264,7 +296,7 @@ class Found:
                     # One that stands out ahead on top: nothing tells how far to the side it lies
                     ahead = "front" in self.seen and tip > 1 and s.tip[1] < self.crown[k][1]
                     # In the neck the back view tells better, two sorts of points there only cross each other
-                    neck = "back" in self.seen and s.light < self.shade and at < -NECK and s.tip[1] > V.iris
+                    neck = "back" in self.seen and s.dim and at < -NECK and s.tip[1] > V.iris
                     keep = at < MEET and (at > -MEET or tip < -1.1) and not ahead and not neck
                 else:
                     keep = abs(at) < MEET + .06
@@ -288,6 +320,31 @@ class Found:
         told = [q for s in out if s.far for _, q in s.far if q is not None and abs(self.place(q.view, *q.at)) > FLAT]
         out = [s for s in out if not any(s is q for q in told)]
         return [(s, s.view == "side" and not s.up) for s in out]
+
+    def behind(self):
+        """Locks for the back of the head when no picture shows it: two layers of them round the middle, as wide as those
+        of the side view, down to where the side view shows points at the back."""
+        S, u, V = self.S, self.u, self.V
+        side = [s for s in self.seen.get("side", []) if self.place("side", *s.at) < 0]
+        lit = [s.light for k in self.seen for s in self.seen[k] if not s.dim]
+        low = np.nonzero(V.mask["side"][:, :int(V.W + np.interp(V.iris, S.rows, S.zm))].any(1))[0][-1] if "side" in V.mask else V.chin
+        wide = float(np.clip(np.median([s.wide for s in side]) if side else .5 * u, .4 * u, .6 * u))
+        out, g = [], lambda a, row: float(np.interp(row, S.rows, a))
+        for dim, end in ((True, low), (False, S.top + .66 * (low - S.top))):
+            half = .8 * g(self.hx, end)
+            n = max(3, int(round(2 * half / (.85 * wide)))) + (0 if dim else 1)
+            for i in range(n):
+                share = 2 * i / (n - 1) - 1
+                tip = np.array((g(S.xc, end) + share * half, end - (.02 if i % 2 else .18) * u))
+                start = np.array((g(S.xc, end) + share * half * .5, V.iris - .5 * u)) if dim else self.crown["back"] + (share * .4 * u, .3 * u)
+                out.append(Made(start, tip, wide, dim, np.median(lit) if lit else 0))
+        return out
+
+    def alone(self, view, s, most=.6):
+        """Whether an area lies in the middle of bare skin."""
+        V, on = self.V, s.on
+        rim = ~on & (away(~on, 4) < 3)
+        return (rim & V.on[view] & ~V.mask[view]).sum() > most * rim.sum()
 
     def stands(self, s, sx):
         """How far to one side the point of a lock of the side view stands out in the others: (x, the lock there)."""
@@ -325,7 +382,7 @@ class Found:
         start = self.crown[s.view]
         if s.up:
             start = start + (0, .3 * u)
-        elif s.light < self.shade:
+        elif s.dim:
             d = c[0] - (c[1] if len(c) > 1 else s.tip)
             start = c[0] + d / max(np.linalg.norm(d), 1e-9) * .3 * u
         # A smooth curve through the middle of what is seen of it: one bend, and a second one where the pixels ask for it
@@ -339,13 +396,16 @@ class Found:
         h = np.linalg.lstsq(k, rest, rcond=None)[0]
         at = lambda v: (1 - v) ** 3 * start + 3 * v * (1 - v) ** 2 * h[0] + 3 * v ** 2 * (1 - v) * h[1] + v ** 3 * s.tip
         long = sum(np.linalg.norm(at(v + .05) - at(v)) for v in np.arange(0, 1, .05))
-        wide = np.median([np.linalg.norm(b - a) / max(np.interp(v, ALONG, LEAF), .3) for (a, b), v in zip(s.rings, t)])
-        wide = float(np.clip(wide * 1.1 + 2 * EDGE * u, .22 * u, .75 * u))
+        # As wide as its area is, evened out: a leaf, and halfway from it to what every ring measures
+        seen = np.array([np.linalg.norm(b - a) for a, b in s.rings])
+        wide = np.median(seen / np.maximum(np.interp(t, ALONG, LEAF), .3))
+        wide = float(np.clip(wide * 1.1 + 2 * EDGE * u, .22 * u, WIDEST * u))
+        room = lambda v: np.interp(v, np.r_[0, t, 1], np.r_[.6 * seen[0], seen, 0]) * 1.1 + 2 * EDGE * u
         out = []
         for v in np.linspace(.15, .93, int(np.clip(round(long / (.3 * u)), 3, 6))):
             d = at(v + .03) - at(v - .03)
             d /= max(np.linalg.norm(d), 1e-9)
-            half = np.array((-d[1], d[0])) * wide * np.interp(v, ALONG, LEAF) / 2
+            half = np.array((-d[1], d[0])) * (wide * np.interp(v, ALONG, LEAF) + min(room(v), WIDEST * u)) / 4
             out.append(((at(v) + half, at(v) - half), v))
         return out
 
@@ -354,9 +414,9 @@ class Found:
         axis, spots, thick, ring = np.array(AXIS[view]), [], [], self.way(s)
         flat = FLAT if s.up or abs(self.place(view, *s.tip)) > 1.05 else NEAR       # it stands out, or goes round the head
         for (a, b), v in ring:
-            share = np.interp(v, ALONG, OUT) if s.light >= self.shade else .8 + .15 * v
+            share = np.interp(v, ALONG, OUT) if not s.dim else .8 + .15 * v
             spots.append([self.spot(view, e, share, s.mid, flat) for e in (a, b)])
-            much = THICK if s.light >= self.shade else THICK / 2        # smooth in the shade
+            much = THICK if not s.dim else THICK / 2        # smooth in the shade
             thick.append(float(np.clip(much * np.linalg.norm(b - a), .05 * u, .17 * u)))
         spots.append([self.spot(view, s.tip, OUT[-1], s.mid, flat)])
         if s.up:                # a lock that stands up: as deep as the side view shows it
@@ -367,7 +427,7 @@ class Found:
             thick = [max(v, .5 * z[2] * (1 - .6 * i / len(thick))) for i, v in enumerate(thick)]
         for sx in ((1, -1) if mirror else (1,)):
             q = [[e.copy() for e in both] for both in spots]
-            if not s.up and s.light >= self.shade:      # all of them meet in the crown
+            if not s.up and not s.dim:      # all of them meet in the crown
                 deep = 0 if view == "side" else 2
                 for both, (_, v) in zip(q, ring):
                     for e in both:
@@ -384,10 +444,11 @@ class Found:
             p, t = got
             # The darker colour is for what hangs over, not for the sides of what lies on the head
             over = np.linalg.norm(p[np.array(t)].mean(1) - q[-1][0], axis=1) < .5 * np.linalg.norm(p[0] - q[-1][0])
-            dark = np.ones(len(t), bool) if s.light < self.shade else under(p, t) & over
+            dark = np.ones(len(t), bool) if s.dim else under(p, t) & over
             if sx < 0:
                 p, t = p * (-1, 1, 1), [e[::-1] for e in t]
-            self.locks.append((f"{view}_{len(self.locks)}", p, t, dark, abs(self.place(view, *s.tip)) > 1.1))
+            self.locks.append((f"{view}_{len(self.locks)}", p, t, dark, abs(self.place(view, *s.tip)) > 1.1,
+                               isinstance(s, Made)))
 
     def outside(self, spots):
         """Moves the edges of a lock outside the bald head, halfway between two rings as well."""
