@@ -775,16 +775,25 @@ class Sheet:
         self.facing = 1 if middle(.97, .99) >= middle(.82, .9) else -1          # toes stand ahead of the shin
         if self.facing < 0:
             self.s.flip()
-        self.others = [f for f in found[0] if f is not self.s]
-        view, chin = self.shows_face(self.others if side is None else found[0][:1])
-        self.f = self.others.pop(view)
-        if side is None and abs(self.f.tall - self.s.tall) < .06 * self.f.tall:
-            # One sheet: the views stand on one floor at one scale, hair may end higher in one of them
-            tall = max(self.f.tall, self.s.tall)
-            for g in (self.f, self.s):
-                g.taller(front, tall)
-        self.k = self.f.tall / self.s.tall          # side view -> front view
-        self.face = Face(self.f, self.s, chin, gapes)
+        views, why = [f for f in found[0] if f is not self.s], None
+        # The hem of a jacket may stand out like a chin, over what is as clear a pair as the eyes: then no face
+        # is found there, and the next likely one is looked at
+        for view, chin in self.shows_face(views if side is None else found[0][:1]):
+            self.others = [f for f in views if f is not views[view]]
+            self.f = views[view]
+            if side is None and abs(self.f.tall - self.s.tall) < .06 * self.f.tall:
+                # One sheet: the views stand on one floor at one scale, hair may end higher in one of them
+                tall = max(self.f.tall, self.s.tall)
+                for g in (self.f, self.s):
+                    g.taller(front, tall)
+            self.k = self.f.tall / self.s.tall          # side view -> front view
+            try:
+                self.face = Face(self.f, self.s, chin, gapes)
+                break
+            except Unread as e:
+                why = why or e
+        else:
+            raise why
         if side is not None:
             # Two pictures: both chins lie at one height, which tells their scales better than the hair does
             k = (self.f.tall - self.face.chin - CHIN * self.face.unit) / chin
@@ -811,9 +820,9 @@ class Sheet:
         return [level_line(f, e.zero, sx, e.chin, e.unit) if self.flat else arm_line(f, e.zero, sx, e.chin + .1 * e.unit) for sx in (-1, 1)]
 
     def shows_face(self, views):
-        """Which one is the front view, and how high above the soles the chin is: where the side view has
-        plain skin over a chin, the front view has a clear pair of eyes."""
-        tall, best = self.s.tall, None
+        """Which one may be the front view, and how high above the soles the chin is: where the side view has
+        plain skin over a chin, the front view has a clear pair of eyes. The likeliest first."""
+        tall, found = self.s.tall, []
         for chin in chins(self.s):
             p = Profile(self.s, chin)
             if tall - chin < LOW * p.unit:
@@ -822,11 +831,10 @@ class Sheet:
                 k = 1 if abs(g.tall - tall) < .06 * tall else g.tall / tall     # at one scale hair may end higher in one of them
                 nose, unit = g.tall - (tall - p.nose) * k, p.unit * k
                 clear = pair(g.a, unlike(g.a[:int(nose + unit)], p.skin), nose, unit)[0] - 1.5 * p.mixed
-                if best is None or clear > best[0]:
-                    best = clear, i, tall - chin
-        if best is None:
+                found.append((clear, i, tall - chin))
+        if not found:
             raise Unread(NO_CHIN)
-        return best[1:]
+        return [q[1:] for q in sorted(found, key=lambda q: -q[0])]
 
     def covered(self, style):
         """Hair or clothes hide the body, which facet.py then builds from the marks. Not so with a bald head

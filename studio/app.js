@@ -250,16 +250,21 @@ async function thumbnail() {
 /** A body that is moved onto the marks (facet.py) has one level of detail. */
 function detailApplies() { $('detail').disabled = !!current?.data.dressed || info.styles[$('style').value]?.build === 'facet'; }
 
-/** A picture file, on a plain background if it was transparent. */
+const TALLEST = 1024;       // a larger picture shows nothing more to sculpt, but takes minutes to read
+
+/** A picture file, on a plain background if it was transparent, and no taller than TALLEST. */
 async function readPicture(file) {
   const url = URL.createObjectURL(file), img = new Image();
   img.src = url;
   try { await img.decode(); } catch { throw new Error('เปิดรูปนี้ไม่ได้ ใช้ไฟล์ PNG, JPG หรือ WebP'); }
   if (img.naturalHeight < 300) throw new Error('รูปเล็กเกินไป ควรสูงอย่างน้อย 700 px');         // a side view may be narrow
-  const c = Object.assign(document.createElement('canvas'), { width: img.naturalWidth, height: img.naturalHeight }), g = c.getContext('2d');
-  g.drawImage(img, 0, 0);
-  if ([[0, 0], [c.width - 1, 0], [0, c.height - 1], [c.width - 1, c.height - 1]].every(([x, y]) => g.getImageData(x, y, 1, 1).data[3] > 250)) return { blob: file, url, img };
-  g.fillStyle = '#3f9ee8'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0);
+  const k = Math.min(1, TALLEST / img.naturalHeight);
+  const c = Object.assign(document.createElement('canvas'), { width: Math.round(k * img.naturalWidth), height: Math.round(k * img.naturalHeight) }), g = c.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(img, 0, 0, c.width, c.height);
+  const opaque = [[0, 0], [c.width - 1, 0], [0, c.height - 1], [c.width - 1, c.height - 1]].every(([x, y]) => g.getImageData(x, y, 1, 1).data[3] > 250);
+  if (opaque && k === 1) return { blob: file, url, img };
+  if (!opaque) { g.fillStyle = '#3f9ee8'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); }
   const blob = await new Promise((r) => c.toBlob(r, 'image/png')), flat = new Image(), next = URL.createObjectURL(blob);
   flat.src = next; await flat.decode(); URL.revokeObjectURL(url);
   return { blob, url: next, img: flat };
