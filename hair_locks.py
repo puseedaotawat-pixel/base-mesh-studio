@@ -5,12 +5,13 @@ import numpy as np
 
 from hair_loft import Strand, follow, lofted, ramp, rings_body, runs, strands_of
 from hair_pixels import away, drop, labels
-from sheet import closed, feature, opened, soft
+from sheet import blur, closed, feature, opened, soft
 
 # How finely the main strand of a tail, the strands that stand off from it, and a lock before the ear are made:
 # corners of a ring, how closely the pictures are followed (in units), and rings at most
 FLAT = {"tail": (8, .07, 12), "strand": (5, .05, 6), "lock": (6, .055, 11)}
 FINE = {"tail": (12, .035, 22), "strand": (8, .03, 14), "lock": (10, .03, 18)}
+SHORT = .3              # before long loose hair a lock reaches so far below the chin at least, in units
 MIXED = 35              # a colour this near to the ones between the hair's and the ground's is a mixture of them
 
 
@@ -232,11 +233,17 @@ class Tail:
         self.band = {"body": rings_body(rings), "colour": colour}
 
 
+def soft_line(v, s):
+    """A line of numbers evened out."""
+    return blur(np.asarray(v, float)[:, None], s, 0)[:, 0]
+
+
 class Locks:
     """Locks before the ears that hang below the chin: across from the front view, front to back from the side
     view. `parts`: the pieces; `sides`: the sides (1, -1) that have one."""
-    def __init__(self, H, flat, start=-.1, least=.95):
-        """start: where flat ones begin, below the eyes; least: how far below the chin one has to reach."""
+    def __init__(self, H, flat, start=-.1, least=.95, loose=False):
+        """start: where flat ones begin, below the eyes; least: how far below the chin one has to reach; loose: long hair is
+        seen behind them, so that only the side view tells where they end."""
         V, u, W, self.V, self.parts, self.sides = H.V, H.u, H.V.W, H.V, [], []
         chin, x = int(V.chin + .06 * u), np.arange(2 * W) + .5 - W
         ahead = V.mask["side"] & ~H.P.tail["side"] & (x > V.q["ear_z"] - .25 * u)
@@ -254,11 +261,15 @@ class Locks:
                 continue
             r = max(r, key=lambda q: q[1] - q[0])
             box = [*self.both(m, chin, (r[0] + r[1]) // 2), *depth]
-            end = max(int(np.nonzero(~np.isnan(v))[0][-1]) for v in (box[0], box[2]))
-            if end < V.chin + least * u:
+            end = max(int(np.nonzero(~np.isnan(v))[0][-1]) for v in ((box[2],) if loose else (box[0], box[2])))
+            if end < V.chin + (SHORT if loose else least) * u:
                 continue
             rows = np.arange(int(V.iris + start * u) if flat else int(V.chin - .3 * u), end + 1)
             a, b, c, d = (self.whole(v[rows]) for v in box)
+            if loose:           # beside the face, no wider than it is deep
+                cheek = [q[0] for row in m[int(V.chin - .5 * u):int(V.chin - .1 * u)] if (q := np.nonzero(row)[0]).size]
+                a = np.full(len(rows), (np.median(cheek) if cheek else W + .8 * u) - W)
+                b = a + 1.3 * np.maximum(soft_line(d - c, .15 * u), .1 * u)
             if not flat:        # beside the cheek it lies inside the hair of the head and comes out of it at the chin
                 k = np.clip((rows - rows[0]) / max(V.chin - .1 * u - rows[0], 1), 0, 1)
                 g = np.minimum((.16 * (1 - k) + .02 * (k < 1)) * u, .3 * np.minimum(b - a, d - c))

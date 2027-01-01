@@ -21,6 +21,7 @@ BALD = .25, .15         # hair: this share of the place for it is not skin, and 
 HARDLY, MOSTLY = .04, .3     # a colour of the head that covers less of the hairline than this is no hair, if another covers so much of it
 FEW = 150               # so many places beside the forehead at least, or they tell nothing
 HAT = .3                # something worn that hides this share of the place for hair in two views is made with the hair, as one
+HANGS = .16, .5         # hair that hangs behind the body is so close to the hair's colours, and by this much closer than to what is worn
 BACK = .7               # the back view covers the same pixels as the front view, mirrored, to this share
 
 
@@ -444,9 +445,12 @@ class Masks:
                 good = np.bincount(lab.ravel(), keep[:, other].ravel(), len(n)) > .4 * n
                 good[0] = False
                 keep = keep | good[lab]
-            v.line = self.points(v, keep)
             self.masks.append(keep)
-            self.cover.append(worn & ~keep)
+            self.cover.append(worn)
+        self.hanging()
+        for v, m in zip(self.views, self.masks):
+            v.line = self.points(v, m)
+        self.cover = [w & ~m for w, m in zip(self.cover, self.masks)]
         self.hat = sum((w & z & v.on).sum() > HAT * max((z & v.on).sum(), 1) for w, z, v in zip(self.cover, self.zone, self.views)) > 1
         if self.hat:
             for i, (v, m, w) in enumerate(zip(self.views, self.masks, self.cover)):
@@ -460,6 +464,50 @@ class Masks:
             c, share, _ = kmeans(np.concatenate([q[0] for q in samples]), 20, np.concatenate([q[1] for q in samples]))
             self.hair = c[share > .004]
         self.bald = self.share < BALD[0] or self.masks[0].sum() < BALD[1] * u * u
+
+    def hanging(self):
+        """Long hair seen past the body: in front it comes out behind the arms and the trunk, where nothing joins it to
+        the hair of the head. There it is what has the hair's colours and is hair from behind; from the other sides
+        what goes on from the hair in its colours. Cloth of nearly the same colours as the hair stays cloth."""
+        u, front, self.behind = self.u, self.views[0], False
+        if len(self.views) < 3 or not all(m.any() for m in self.masks):
+            return
+        back, m = self.views[2], self.masks[2]                      # a tail is narrower than the head, and hides behind the body
+        wide = lambda a, b: [np.ptp(np.nonzero(q)[0]) for q in m[max(int(a / back.k), 0):int(b / back.k)] if q.any()] or [0]
+        if np.median(wide(self.e.chin + .3 * u, self.e.chin + 1.3 * u)) < .9 * max(wide(0, self.e.chin)):
+            return
+        f, w = (np.concatenate(q) for q in zip(*(v.tone.sample(m) for v, m in zip(self.views, self.masks))))
+        c, share, _ = kmeans(f, 20, w)
+        hair, q = c[share > .01], self.body
+        body = np.isfinite(nearest_surface(q[:, 0] * front.sign + front.zero, q[:, 1], q[:, 2], self.tris, front.on.shape))
+        low = front.y > self.e.chin + .3 * u
+        f, w = front.tone.sample(front.on & body & low & ~self.masks[0])
+        if not len(f):
+            return
+        c, share, _ = kmeans(f, 20, w)
+        worn = c[share > .01]
+        for i in (2, 1, 0):
+            v, m, below = self.views[i], self.masks[i], self.views[i].y > self.e.chin - .1 * u
+            far = near(v.tone.f, hair)
+            like = v.on & ~m & v.at((far < HANGS[0]) & (far < HANGS[1] * near(v.tone.f, worn))) & below
+            if v.name == "front":
+                free = ~body | (v.y < self.e.chin + .25 * u)         # beside the neck: no cloth comes up there
+                back = self.views[2]
+                r = np.clip((v.y / back.k).astype(int), 0, back.on.shape[0] - 1)
+                x = np.clip((v.x * back.sign + back.zero) / back.k, 0, back.on.shape[1] - 1).astype(int)
+                like &= free & (away(~self.masks[2], .3 * u)[r, x] < .2 * u)
+            elif v.name == "side":          # a brown bag at the hip is no hair
+                like &= ~np.isfinite(nearest_surface((q[:, 2] * v.sign + v.zero) / v.k, q[:, 1] / v.k, q[:, 0], self.tris,
+                                                     v.on.shape)) | (v.y < self.e.chin + .25 * u)
+            more = drop(closed(like | m, max(1, .04 * u / v.k)) & v.on & ~m & below & (free if v.name == "front" else True), (.1 * u / v.k) ** 2)
+            if v.name != "front":           # a thin lock beside the others has the ground between them
+                lab = labels(more)
+                close = np.bincount(lab.ravel(), (away(~m, .3 * u / v.k) < .25 * u / v.k).ravel()) > 0
+                close[0] = False
+                more = close[lab]
+            if v.name == "front":
+                self.behind = (more & low).sum() * v.k ** 2 > (.5 * u) ** 2
+            self.masks[i] = m | more
 
     def points(self, v, m):
         """The dark line drawn round the hair, where thin ends of locks went with it: they stand out from the hair m
@@ -533,5 +581,5 @@ class Masks:
                   "top": v.g.y0, "mask": m, "cover": w, "line": v.line} for v, m, w in zip(self.views, self.masks, self.cover)]
         return {"views": views, "body": self.body, "tris": self.tris, "u": self.u, "iris": self.e.iris, "chin": self.e.chin,
                 "rows": self.s.rows, "hat": self.hat, "ear": self.ear, "ear_z": self.ear_z, "data": self.c, "hair": self.hair, "skin": self.skin,
-                "groups": self.groups, "kept": self.kept,
+                "groups": self.groups, "kept": self.kept, "behind": self.behind,
                 "brows": [np.array([(sx * dx, y0, y1) for dx, y0, y1 in b], float).reshape(-1, 3) for sx, b in zip((-1, 1), self.e.brows)]}

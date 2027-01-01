@@ -20,6 +20,7 @@ import numpy as np
 import hair_band
 import hair_bunch
 import hair_fringe
+from hair_fall import Fall, falling
 from hair_chart import Outer, Skull, Under
 from hair_fit import faced, fitted, islands, overlap, seen, tube, worth
 from hair_locks import Locks, Tail, falls
@@ -177,7 +178,9 @@ class Smooth:
     curls, and the hair's picture painted on. `fixed`, `free`, `band`, `parts`: as in Flat."""
     def __init__(self, H, most=1300):
         """most: triangles of the solid."""
-        whole, B = H, hair_bunch.Bunches(H.V)
+        whole, B, loose = H, hair_bunch.Bunches(H.V), falling(H)
+        if loose:       # its locks beside the arms are no bunches
+            B.parts, B.bands = [], []
         # With bunches the hair of the head is made as if nothing hung beside it
         H = Known(H.V.q, False, B if B.parts else None, bool(B.parts) or deeper(H.V), True)
         H, ends = spiky(H)
@@ -186,11 +189,13 @@ class Smooth:
         seen_all.V = H.fringe.full
         T = Tint(seen_all).bare() if V.q.get("hat") else Tint(seen_all)
         H.curls = loops = curls(V, H.S, lambda p: rooted(H, p))
-        tail, locks = Tail(H, False), Locks(H, False)
+        tail, locks = Fall(H) if loose else Tail(H, False), Locks(H, False, loose=loose)
         y = np.arange(V.R)[:, None]
-        hang = seen(V, locks.parts) if locks.parts else {}
+        hangs = locks.parts + (tail.parts if loose else [])
+        hang = seen(V, hangs) if hangs else {}
         gone = {k: P.tail[k] | (away(~(hang[k] > 0), .15 * u) < .1 * u) & (y > V.chin + .05 * u) if k in hang
                 else P.tail[k] for k in V.mask}
+        gone = tail.taken(gone) if loose else gone
         core = ends.core if ends else H
         M = Solid(core.S, gone, loops)
         x, t = M.surface(most)

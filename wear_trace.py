@@ -21,7 +21,7 @@ from hair_paint import linear, png, screen
 from hair_pixels import away, grown, joined, kmeans, near, nearest_surface
 from hair_tint import SIZE, filled, laid
 from pose import arm_share, hang, shoulder, triangles_of
-from sheet import feature, unlike, unspilled
+from sheet import feature, opened, unlike, unspilled
 
 # The game's names for what is worn (docs/character-assets.md). A skirt is no Armor_: the game would let it swing as a long one
 SLOT = {"Suit": "Armor", "Top": "Armor", "Bottom": "Pants", "Skirt": "Accessory"}
@@ -30,6 +30,7 @@ THICK = .004        # of cloth, in shares of the figure's height
 LEAST = .035        # shorter edges are not divided to follow a border
 FINE = .011         # on real people, whose limbs are thin and long
 HANGS = .035        # cloth so far below where the legs part, in the middle between them, is a skirt
+SLIT = .012         # but not if it has legs longer than this, in front and behind: those are short trousers
 OTHER = .3          # how unlike the cloth between them the legs are under a skirt
 CHANGE = .45        # so much of the colours changes from what is worn above to what is worn below
 LITTLE = .03        # less of the body covered than this is nothing worn
@@ -37,6 +38,11 @@ SURE = .06          # what is less unlike the skin than this is skin, whatever e
 BARE = .16, .05     # how unlike the face bare skin may be, and over how much that fades out. (Skin painted on a cloth does no harm, a hole in it does)
 DIM = .68, .4       # skin darker than this share of the face's counts as more unlike, by so much
 DEEP = .45          # on real people how much of that counts that skin is darker than the face's
+BLOT = .06, 3, .2      # patches as like skin as this on cloth are painted over: so many places wide, on a cloth that has less of them than this
+STRAND = .25           # the figure's edge is the hair's if the last of it is so near, as a share of how far is looked
+FLESH = .008            # a patch of bare skin before a cloth is wider than twice this, of the height
+WHITE = .35, .2, .8 # light cloth with less than this share of the skin's tint in it counts as more unlike a pale skin, by so much, if it is as light as that
+CREAM = .6, .5          # cream cloth has less than this share of a skin's red, and more yellow than red: then the same
 LIMB = .14          # SURE for their arms, legs and necks
 PATCH = .08, .34    # and a spot on a limb up to this side, in shares of the height, and no more unlike it than this is skin
 FACING = .75       # of an arm only what a picture looks at so squarely is repeated round it: its edges are drawn darker or with a trim
@@ -96,12 +102,26 @@ def cleaned(a, clear, wide):
     return a, known | (deep > 2.5)                  # what is too thin to have an inside keeps its own
 
 
+def unlike_skin(c, shades):
+    """How unlike bare skin colours are. White cloth is close to a pale skin, but has nothing of its tint; cream cloth
+    has its yellow and little of its red."""
+    c, tint = np.asarray(c, float), np.median(feature(shades)[:, :2], 0)
+    share = feature(c)[..., :2] @ tint / max(tint @ tint, 1e-6)
+    light = c.sum(-1) > WHITE[2] * np.median(np.asarray(shades).sum(-1))
+    red = lambda c: (c[..., 0] - c[..., 1]) / np.maximum(c.sum(-1), 1e-6)
+    yellow = lambda c: (c[..., 1] - c[..., 2]) / np.maximum(c[..., 0] - c[..., 2], 8)
+    own, hue = (np.median(f(np.asarray(shades, float))) for f in (red, yellow))
+    cream = np.clip((CREAM[0] - red(c) / max(own, 1e-6)) / .15, 0, 1) * np.clip((yellow(c) - max(CREAM[1], hue + .1)) / .05, 0, 1)
+    return unlike(c, shades) + WHITE[1] * light * np.maximum(np.clip((WHITE[0] - share) / .15, 0, 1), cream)
+
+
 class Eyes:
     """The pictures as hair_mask.py knows them: every view with the hair taken out of it. Places are in pixels
     of the front view: x from the middle, y downwards, z ahead."""
     def __init__(self, known, shows):
         """shows: the side of the body, -1 or 1, that the side view is taken from."""
         self.shows, self.views, self.human = shows, {}, known.get("human", False)
+        self.behind = known.get("behind", False) and not self.human         # long hair is seen behind the body
         for v in known["views"]:
             hair = v["mask"] | v["line"]
             if len(known["hair"]) and hair.any() and not known.get("hat"):           # ends of its locks that lie on the shoulders
@@ -111,6 +131,11 @@ class Eyes:
                 hair |= joined(like | hair, hair) & (away(~hair, .4 * known["u"] / v["k"]) < .35 * known["u"] / v["k"])
                 hair = grown(hair, max(1, .02 * known["u"] / v["k"]))
             clear = v["on"] & ~hair
+            if not self.human and (~v["on"]).any():         # a studio's green between the strands, in their shade
+                g = np.median(v["a"][~v["on"]].astype(float), 0)
+                over = lambda c: c[..., int(g.argmax())] - np.delete(c, int(g.argmax()), -1).max(-1)
+                if over(g) > 90:
+                    clear &= over(v["a"].astype(float)) < .2 * over(g)
             a, inner = cleaned(unspilled(v["a"], v["on"]), clear, max(3, EDGE * len(clear)))
             self.views[v["name"]] = {**v, "raw": v["a"], "off": away(~v["on"], 20) * v["k"], "a": a, "plain": without_lines(a, clear, max(2, int(EDGE * len(clear)))), "hair": hair, "clear": clear, "inner": inner, "light": linear(a)}
 
@@ -233,7 +258,11 @@ class Reach:
                     if not len(inner):
                         continue
                     j = inner[-1] + 1
-                run = own[i, zero:j]
+                run, over = own[i, zero:j], np.nonzero(hair[i, zero:j + 1])[0]
+                if self.eyes.behind and len(over) and steps[j] - steps[zero + over[-1]] < STRAND * self.far:
+                    # Hair goes on behind it up to the edge, or a strand of it that the mask does not have
+                    self.most[a] = min(self.most[a], steps[j] if hair[i, zero] else steps[zero + over[0]])
+                    continue
                 if hair[i, max(j - 6, 0):j + 1].any() or ((run >= 0) & (run != limb[a]) & (run != 0)).any() and limb[a] != 0 \
                         or limb[a] == 0 and (run >= 10).any():
                     self.most[a] = min(self.most[a], max(steps[j], 0))
@@ -370,7 +399,7 @@ def dimmed(c, shades):
 class Skin:
     """Where the body is bare in the pictures, on a net over it. `P`: the body grown to the outline of the pictures."""
     def __init__(self, eyes, body, P, grown_by, shades, keep, tall, ends, limbs, arms, loose=False):
-        self.eyes, self.body, self.tall, self.loose = eyes, body, tall, loose
+        self.eyes, self.body, self.tall, self.loose, self.skins = eyes, body, tall, loose, {}
         self.low = body.sole - .3 * tall
         tris = body.tris[keep]
         long = np.percentile(np.linalg.norm(P[tris[:, 1]] - P[tris[:, 0]], axis=1), 90)
@@ -393,7 +422,7 @@ class Skin:
                 self.ground = np.maximum(self.ground, inside & (off > np.where(self.n @ eyes.towards(name) > .5, BESIDE, 2.5 * BESIDE) * tall))
         self.shades = shades = self.shaded(np.asarray(shades, float), net.of(ends), light)
         self.far, self.plainly = np.full(len(self.p), BARE[0]), np.full(len(self.p), SURE)
-        self.far[self.seen] = unlike(self.colour[self.seen], shades) + DIM[1] * np.clip(DIM[0] - self.colour[self.seen].sum(1) / light, 0, 1)
+        self.far[self.seen] = (unlike if eyes.human else unlike_skin)(self.colour[self.seen], shades) + DIM[1] * np.clip(DIM[0] - self.colour[self.seen].sum(1) / light, 0, 1)
         if eyes.human:          # skin in deep shade keeps its hue. (On the chest it may stay a layer: tattoos are painted on that)
             top, low = getattr(body, "pit", (9e9, 9e9))         # and so may the trunk under the arm, down to where an armhole ends
             pit = (np.abs(self.n[:, 0]) > .5) & (self.p[:, 1] > top) & (self.p[:, 1] < low)
@@ -523,7 +552,7 @@ class Skin:
                 m = end & (self.p[:, 0] * side > 0) & ((self.p[:, 1] > self.low) == low)
                 q = m & (self.squarely > PLAINLY)
                 if q.any():
-                    far = self.far[q] if low else unlike(self.plain[q], self.shades)      # (the lines between the fingers are no glove)
+                    far = self.far[q] if low else (unlike if self.eyes.human else unlike_skin)(self.plain[q], self.shades)      # (the lines between the fingers are no glove)
                     worn = np.average(far > BARE[0] + BARE[1], weights=self.area[q]) > GLOVE
                     on = np.where(m, worn or not low and np.percentile(far, 25) > PALE, on)
         return on
@@ -576,6 +605,18 @@ class Skin:
                     light = c[known].sum(1)
                     self.whole[q] = np.median(c[known][light >= np.median(light)], 0)
                     self.tinged |= q
+
+    def skinlike(self, c):
+        """Which colours are those of bare skin, in a drawing."""
+        return unlike_skin(screen(c), self.shades) < BLOT[0]
+
+    def flesh(self, name):
+        """Where a view shows bare skin, with the line drawn round it: a patch of it, not a thin trim of such a colour."""
+        if name not in self.skins:
+            v = self.eyes.views[name]
+            r = max(2, int(FLESH * self.tall / v["k"]))
+            self.skins[name] = grown(opened(v["on"] & (unlike_skin(v["plain"], self.shades) < BLOT[0]), r), max(2, r // 2))
+        return self.skins[name]
 
     def widened(self, on, wide):
         """The set with so many places round it."""
@@ -1171,14 +1212,28 @@ class Garment:
             m /= np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-9)
         place = skin.net.nearest(self.home[f], (self.w[f] * w[..., None]).sum(1))
         total, weight = np.zeros((len(p), 3)), np.zeros(len(p))
+        hidden, pale = np.zeros(len(p), bool), None
+        if not skin.eyes.human and len(place):
+            pale = skin.cloth & skin.skinlike(skin.whole)
+            pale = pale if pale[place].mean() < BLOT[2] else None       # else the cloth itself has the colour of skin
         for name, face, ok, r, c in seen.at(p, m, self.leg[t[f, 0]], self.share[t[f, 0]] > .5):
             v = skin.eyes.views[name]
             g = np.where(ok, np.maximum(face, 0) ** 6, 0)
+            if pale is not None:            # an arm before the cloth hides it
+                hides = skin.flesh(name)[r, c]
+                hidden |= hides & (g > PLAINLY ** 6)
+                g = np.where(hides, 0, g)
             total += g[:, None] * v["light"][r, c]
             weight += g
         shown = (weight > PLAINLY ** 6) & ~skin.tinged[place]
         total /= np.maximum(weight, 1e-12)[:, None]
         total = np.where(shown[:, None], total, skin.whole[place])
+        if pale is not None:         # likewise below: skin that the picture shows beside a hem
+            patch = skin.widened(pale & ~skin.widened(~pale, BLOT[1]), BLOT[1] + 1)         # (a thin trim of such a colour is none)
+            q = skin.skinlike(total) & (patch | skin.widened(~skin.cloth, BLOT[1]))[place] | hidden & ~shown
+            lost = np.zeros(len(pale), bool)
+            lost[place[hidden & ~shown]] = True
+            total[q] = skin.carried(skin.whole, skin.cloth & ~pale & ~skin.widened(lost, 1))[place[q]]
         if skin.eyes.human:     # a hem that ends a little too low has the cloth's colour, not that of the skin the picture shows there
             like_skin = lambda c: dimmed(screen(c), skin.shades) < BARE[0] + 2 * BARE[1]
             sure = skin.cloth & ~like_skin(skin.whole)
@@ -1380,6 +1435,8 @@ class Clothes:
         n = int(np.argmin(shut)) if not shut.all() else 0
         if n * f["k"] < HANGS * tall:
             return None
+        if not eyes.human and all(self.legs(v, crotch + n * f["k"]) > SLIT * tall for k, v in eyes.views.items() if k != "side"):
+            return None                                 # short trousers: a thin slit goes up between their legs
         # Trousers go on beside the gap, under a skirt there is something else
         above, beside = f["raw"][rows[n] - int(.012 * tall):rows[n] - 2, c - 3:c + 4].reshape(-1, 3), []
         for y in range(rows[n] + int(.012 * tall), min(rows[n] + int(.03 * tall), len(f["on"]))):
@@ -1403,6 +1460,59 @@ class Clothes:
         g = Garment(cut, 1, seen, tube, None, np.zeros(len(tube.p), int), THICK * tall)
         g.lined()
         return seen, g, low, on
+
+    def slit(self, v, low):
+        """The row where the ground between the legs begins that is seen at the row `low`: thinner than the figure's
+        outline tells, a few pixels of the ground's colour or nearly so, with cloth on both sides."""
+        raw, c, wide = v["raw"].astype(float), int(round(v["zero"] / v["k"])), max(3, int(.012 * self.tall / v["k"]))
+        y, r = min(int(low / v["k"]) + 2, len(raw) - 1), max(2, wide // 3)
+        if not (~v["on"]).any():
+            return low
+        ground, at, top = np.median(raw[~v["on"]], 0), c, y
+        while y > 0:
+            line = raw[y, at - 2 * wide:at + 2 * wide + 1]
+            if len(line) < 4 * wide + 1:
+                break
+            cloth = np.median(np.r_[line[:wide], line[-wide:]], 0)
+            way = ground - cloth
+            if np.linalg.norm(way) < 40:        # no legs: the ground is on both sides of the tip of a flap
+                break
+            share = (line - cloth) @ way / max(way @ way, 1)
+            share[np.linalg.norm(line - cloth - share[:, None] * way, axis=1) > .3 * np.linalg.norm(way) + 20] = 0
+            near_ = share[2 * wide - r:2 * wide + r + 1]
+            if near_.max() < .4:
+                if top - y > 2:
+                    break
+            else:
+                at, top = at + int(near_.argmax()) - r, y
+            y -= 1
+        return (top + .5) * v["k"]
+
+    def legs(self, v, low):
+        """How long the legs of short trousers are beside the ground that begins between them, for a view: from the top of
+        the slit down to bare skin. 0 if no skin follows soon: then it is a skirt over stockings or trousers; and 0 if no
+        slit goes up from there: then it is a skirt or a flap of cloth."""
+        top = self.slit(v, low)
+        if low - top < .5 * SLIT * self.tall:
+            return 0
+        raw, c, wide = unspilled(v["a"], v["on"]), int(round(v["zero"] / v["k"])), max(3, int(.01 * self.tall / v["k"]))
+        for y in range(int(low / v["k"]) + 1, min(int((low + .15 * self.tall) / v["k"]), len(raw))):
+            line, bare = v["on"][y], 0
+            if line[c]:                 # (the middle of the figure is not always that of the gap)
+                near_ = np.nonzero(~line[c - 2 * wide:c + 2 * wide + 1])[0]
+                if not len(near_):
+                    continue
+                at = c - 2 * wide + near_[np.abs(near_ - 2 * wide).argmin()]
+            else:
+                at = c
+            for way in (-1, 1):
+                side = line[at::way]
+                first = at + way * int(side.argmax())
+                part = raw[y, max(first + (wide // 2 if way > 0 else -2 * wide), 0):][:int(1.5 * wide)]
+                bare += len(part) > 0 and unlike_skin(np.median(part, 0), self.shades) < BARE[0]
+            if bare == 2:
+                return y * v["k"] - top
+        return low - top if low - top > 2 * SLIT * self.tall else 0
 
     def covered(self, skin, places, tube, on):
         """Those of the places on the body that a skirt hides: it is outside of them, and a little further down too."""
